@@ -50,6 +50,19 @@ article .row{grid-template-columns:minmax(0,1fr);width:100%}article .plus{min-he
 @media(max-width:360px){.bar .logo{font-size:22px}.dock{font-size:12px;padding:14px 9px}.fast article .row{grid-template-columns:1fr 108px 1.25fr}.number button{flex-basis:32px}.fast article output{font-size:12px}.bottom button.edit{float:none;display:block}.bottom .download,.bottom .edit{padding:9px 0}#fast{font-size:12px}#sort{max-width:115px}}
 @media(prefers-reduced-motion:reduce){.hero.alt .promo{animation:none}}
 .dock span{background:none;color:white;padding:0;font-size:inherit}.fast input{scroll-margin-block:150px}#drawer .line .qty{max-width:100%}
+html{scroll-behavior:auto;scroll-padding-bottom:85px}
+header{backdrop-filter:none;background:white;box-shadow:0 1px 0 #11245510}
+dialog::backdrop{backdrop-filter:none}dialog{overscroll-behavior:contain}
+#drawer{overflow-y:auto}#items{min-height:min(135px,27dvh);overflow-x:hidden;overscroll-behavior-y:contain}
+#drawer>.row,#summary{flex:none}
+#cats{overflow-y:hidden;overscroll-behavior-x:contain}
+.hero{touch-action:pan-y pinch-zoom}
+button{transition:background-color .15s,color .15s,transform .15s}
+.line{animation:none}#grid article .plus,#grid article .qty{height:44px}
+#grid article{min-width:0}
+.number input,.search input{font-size:16px}
+@media(hover:none),(pointer:coarse){article:hover,article:hover .photo,.hero:hover:before,nav button:hover,nav button:hover .photo,.fav:hover{transform:none}article:hover{box-shadow:none}button:hover{filter:none}.hero:before{transition:opacity .22s}.hero.alt:after{display:none}}
+@media(max-height:490px){#drawer{display:block;padding:14px}#drawer:not([open]){display:none}#items{overflow:visible;min-height:0}#drawer>.row{position:sticky;top:-14px;background:white;padding:8px 0;z-index:1}}
 </style>
 <div class="demo"><b>TIENDA DEMO</b> &nbsp;·&nbsp; Precios ilustrativos y pedidos simulados</div><header><div class="wrap bar"><button class="logo" onclick="resetShop()"><svg aria-hidden="true" viewBox="0 0 44 44"><rect width="44" height="44" rx="14" fill="#123bd7"/><path d="M7 12h9l5 17L32 12h7L25 34H15Z" fill="white"/><circle cx="25" cy="12" r="4" fill="#ffcf39"/></svg>Vaniva<b>.</b></button><label class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="query" aria-label="Buscar productos" placeholder="Buscar productos o marcas"></label><button id="saved" aria-label="Favoritos" onclick="choose('Favoritos')"><svg viewBox="0 0 24 24"><path d="M12 21 3.7 12.6C-1.9 6.7 6.2-.7 12 5.5 17.8-.7 25.9 6.7 20.3 12.6Z"/></svg><span>Favoritos</span></button><button class="primary" id="open"><svg viewBox="0 0 24 24"><path d="M2 3h3l3 13h11l3-10H6"/><circle cx="10" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>Mi pedido <span id="count">0</span></button></div></header>
 <main class="wrap"><section class="hero" id="hero"><div id="copy"><h1>Todo para<br>tu picada.</h1><p>Quesos y fiambres para tu negocio.</p><button onclick="choose('Para picadas')">Ver selección</button></div><div class="slides" id="slides"></div><div class="arrows"><button aria-label="Anterior" onclick="showPromo((slide+2)%3)">‹</button><button aria-label="Siguiente" onclick="showPromo((slide+1)%3)">›</button></div></section><section id="catalogo"><nav id="cats" aria-label="Categorías"></nav><div class="row"><h2 id="heading">Productos destacados</h2><div class="summaryline"><button id="fast" aria-pressed="false" onclick="switchView()"><svg viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1"/></svg><span>Pedido rápido</span></button><select aria-label="Ordenar productos" id="sort" onchange="render()"><option value="0">Destacados</option><option value="1">Menor precio</option><option value="-1">Mayor precio</option></select></div></div><div id="grid"></div></section><footer class="muted">Vaniva · Demo de tienda mayorista<br>Selección del catálogo de fríos 2026. Imágenes, presentaciones y precios ilustrativos en pesos argentinos. Los pedidos se simulan en este dispositivo.</footer></main>
@@ -64,7 +77,7 @@ function qty(i){return cart[i]?'<div class="qty"><button aria-label="Quitar una 
 function saveLocal(){try{localStorage.setItem('vaniva-v3-cart',JSON.stringify(cart));localStorage.setItem('vaniva-v3-favs',JSON.stringify([...liked]))}catch{}}
 const categories=['Todos','Quesos','Fiambres','Leches','Postres','Levaduras','Para picadas'];
 let fast=readLocal('fast',false)===true;
-function switchView(){fast=!fast;try{localStorage.setItem('vaniva-v3-fast',JSON.stringify(fast))}catch{}render();$('catalogo').scrollIntoView()}
+function switchView(){fast=!fast;try{localStorage.setItem('vaniva-v3-fast',JSON.stringify(fast))}catch{}render();moveToCatalog()}
 function countUnits(){let n=Object.values(cart).reduce((a,b)=>a+b,0);return n+(n===1?' unidad':' unidades')}
 function refreshTotals(){
  let t=Object.entries(cart).reduce((sum,[i,n])=>sum+n*list[i][4],0);
@@ -91,34 +104,61 @@ function downloadOrder(data){
 }
 function render(){
  $('grid').classList.toggle('fast',fast);$('fast').setAttribute('aria-pressed',fast);$('fast').querySelector('span').textContent=fast?'Ver tarjetas':'Pedido rápido';
-saveLocal();refreshTotals();let scroll=$('cats').scrollLeft;$('heading').textContent=q.value.trim()?'Resultados':cat==='Todos'?'Productos destacados':cat;
+refreshTotals();$('heading').textContent=q.value.trim()?'Resultados':cat==='Todos'?'Productos destacados':cat;
 $('saved').setAttribute('aria-pressed',cat==='Favoritos');
 $('saved').classList.toggle('hasLikes',liked.size>0);
-$('cats').innerHTML=categories.map((c,j)=>'<button aria-pressed="'+(cat===c)+'" class="'+(cat===c?'active':'')+'" onclick="choose(categories['+j+'])"><span class="bubble">'+(j?photo([0,4,5,3,2,7,8][j]):'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>')+'</span>'+c+'</button>').join('');
-$('grid').innerHTML=list.map((p,i)=>[...p,i]).sort((a,b)=>Number($('sort').value)*(a[4]-b[4])).map(([brand,name,size,kind,price,i])=>(cat==='Todos'||cat==='Favoritos'&&liked.has(i)||cat===kind||cat==='Para picadas'&&['Fiambres','Quesos'].includes(kind))&&clean([brand,name,size,kind].join(' ')).includes(clean(q.value.trim()))?'<article class="'+(cart[i]?'chosen':'')+'" data-id="'+i+'">'+heart(i)+photo(i)+'<small>'+brand+'</small><h3><button onclick="detail('+i+')">'+name+'</button></h3><span class="muted">'+size+'</span><div class="row"><strong>'+money(price)+'</strong>'+(fast?quantityField(i)+'<output>'+(cart[i]?money(price*cart[i]):'—')+'</output>':qty(i))+'</div></article>':'').join('')||'<div class="empty"><h3>Sin resultados</h3><p>Probá con otro producto o marca.</p><button onclick="choose(\'Todos\')">Ver todos</button></div>';$('cats').scrollLeft=scroll;if(cat==='Favoritos'&&!liked.size)$('grid').innerHTML='<div class="empty"><h3>Todavía no guardaste favoritos</h3><p>Tocá el corazón de un producto para encontrarlo acá.</p><button onclick="resetShop()">Explorar productos</button></div>'}
-function choose(c){cat=c;q.value='';$('hero').hidden=false;render();$('catalogo').scrollIntoView();$('cats').querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'})}
-function resetShop(){$('sort').value='0';choose('Todos');scrollTo(0,0)}
-q.oninput=()=>{cat='Todos';$('hero').hidden=!!q.value;render();scrollTo(0,0)};
-function add(i,n){if((cart[i]||0)+n>9999)return;if(n>0&&!drawer.open&&!matchMedia('(prefers-reduced-motion: reduce)').matches)$('count').animate([{transform:'scale(1)'},{transform:'scale(1.4)'},{transform:'scale(1)'}],{duration:360});if(n>0&&!drawer.open)notifyItem(list[i][1]+' · Agregado al pedido');cart[i]=(cart[i]||0)+n;if(!cart[i])delete cart[i];render();if(drawer.open)basket()}
-function basket(){let total=0;$('title').textContent=review?'Revisá tu pedido':'Mi pedido';$('items').innerHTML=Object.keys(cart).map(i=>{let p=list[i],sub=p[4]*cart[i];total+=sub;return '<div class="line">'+photo(i)+'<div><b>'+p[1]+'</b><br><small>'+p[2]+'</small>'+(review?' × '+cart[i]:qty(i))+'</div><b>'+money(sub)+'</b></div>'}).join('')||'<div class="empty"><h3>Tu pedido está vacío</h3><p>Sumá productos desde el catálogo.</p><button onclick="drawer.close()">Volver al catálogo</button></div>';if(!total&&Object.keys(last).length&&Object.entries(last).every(([i,n])=>/^[0-8]$/.test(i)&&Number.isInteger(n)&&n>0&&n<=9999))$('items').innerHTML+='<button id="repeat" class="primary" onclick="repeatOrder()">Repetir último pedido · '+money(Object.entries(last).reduce((t,[i,n])=>t+n*list[i][4],0))+'</button>';
+if(!$('cats').children.length)$('cats').innerHTML=categories.map((c,j)=>'<button aria-pressed="'+(cat===c)+'" class="'+(cat===c?'active':'')+'" onclick="choose(categories['+j+'])"><span class="bubble">'+(j?photo([0,4,5,3,2,7,8][j]):'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>')+'</span>'+c+'</button>').join('');
+Array.from($('cats').children).forEach((b,j)=>{let active=categories[j]===cat;b.classList.toggle('active',active);b.setAttribute('aria-pressed',active)});
+$('grid').innerHTML=list.map((p,i)=>[...p,i]).sort((a,b)=>Number($('sort').value)*(a[4]-b[4])).map(([brand,name,size,kind,price,i])=>(cat==='Todos'||cat==='Favoritos'&&liked.has(i)||cat===kind||cat==='Para picadas'&&['Fiambres','Quesos'].includes(kind))&&clean([brand,name,size,kind].join(' ')).includes(clean(q.value.trim()))?'<article class="'+(cart[i]?'chosen':'')+'" data-id="'+i+'">'+heart(i)+photo(i)+'<small>'+brand+'</small><h3><button onclick="detail('+i+')">'+name+'</button></h3><span class="muted">'+size+'</span><div class="row"><strong>'+money(price)+'</strong>'+(fast?quantityField(i)+'<output>'+(cart[i]?money(price*cart[i]):'—')+'</output>':qty(i))+'</div></article>':'').join('')||'<div class="empty"><h3>Sin resultados</h3><p>Probá con otro producto o marca.</p><button onclick="choose(\'Todos\')">Ver todos</button></div>';if(cat==='Favoritos'&&!liked.size)$('grid').innerHTML='<div class="empty"><h3>Todavía no guardaste favoritos</h3><p>Tocá el corazón de un producto para encontrarlo acá.</p><button onclick="resetShop()">Explorar productos</button></div>'}
+function moveToCatalog(){
+ const nav=$('cats'),active=nav.querySelector('.active'),top=nav.getBoundingClientRect().top,offset=document.querySelector('header').getBoundingClientRect().height;
+ const behavior=matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth';
+ if(active){
+  const r=active.getBoundingClientRect(),box=nav.getBoundingClientRect();
+  if(r.left<box.left||r.right>box.right)nav.scrollTo({left:nav.scrollLeft+r.left-box.left+(r.width-box.width)/2,behavior})
+ }
+ if(Math.abs(top-offset)>2)window.scrollTo({top:Math.max(0,window.scrollY+top-offset),behavior})
+}
+function choose(c){cat=c;q.value='';$('hero').hidden=false;render();moveToCatalog()}
+function resetShop(){$('sort').value='0';cat='Todos';q.value='';$('hero').hidden=false;render();$('cats').scrollLeft=0;window.scrollTo(0,0)}
+let searchFrame=0;
+q.oninput=()=>{cancelAnimationFrame(searchFrame);searchFrame=requestAnimationFrame(()=>{cat='Todos';$('hero').hidden=!!q.value;$('cats').scrollLeft=0;render();if(scrollY>0)window.scrollTo(0,0)})};
+function updateProduct(i){
+ const row=$('grid').querySelector('article[data-id="'+i+'"]'),n=cart[i]||0;
+ if(row){
+ row.classList.toggle('chosen',!!n);
+ if(fast){row.querySelector('input').value=n;row.querySelector('output').textContent=n?money(n*list[i][4]):'—'}
+ else{const ctr=row.querySelector('.qty,.plus');if(n&&ctr.classList.contains('qty'))ctr.childNodes[1].nodeValue=n;else ctr.outerHTML=qty(i)}
+ }
+ saveLocal();refreshTotals();
+ if(!drawer.open)return;
+ const line=$('items').querySelector('[data-line="'+i+'"]');
+ if(!line||!Object.keys(cart).length){basket();return}
+ if(n){line.querySelector('.qty').childNodes[1].nodeValue=n;line.lastElementChild.textContent=money(n*list[i][4])}else line.remove();
+ const k=Object.keys(cart).length;
+ $('summary').querySelector('.units').textContent=countUnits()+' · '+k+(k===1?' producto':' productos');
+ $('summary').querySelector('strong').textContent=money(Object.entries(cart).reduce((sum,[j,v])=>sum+v*list[j][4],0))
+}
+function add(i,n){if((cart[i]||0)+n>9999)return;if(n>0&&!drawer.open&&!matchMedia('(prefers-reduced-motion: reduce)').matches){ $('count').getAnimations().forEach(a=>a.cancel());$('count').animate([{transform:'scale(1)'},{transform:'scale(1.4)'},{transform:'scale(1)'}],{duration:240})}if(n>0&&!drawer.open)notifyItem(list[i][1]+' · Agregado al pedido');cart[i]=(cart[i]||0)+n;if(!cart[i])delete cart[i];updateProduct(i)}
+function basket(){$('items').scrollTop=0;let total=0;$('title').textContent=review?'Revisá tu pedido':'Mi pedido';$('items').innerHTML=Object.keys(cart).map(i=>{let p=list[i],sub=p[4]*cart[i];total+=sub;return '<div class="line" data-line="'+i+'">'+photo(i)+'<div><b>'+p[1]+'</b><br><small>'+p[2]+'</small>'+(review?' × '+cart[i]:qty(i))+'</div><b>'+money(sub)+'</b></div>'}).join('')||'<div class="empty"><h3>Tu pedido está vacío</h3><p>Sumá productos desde el catálogo.</p><button onclick="drawer.close()">Volver al catálogo</button></div>';if(!total&&Object.keys(last).length&&Object.entries(last).every(([i,n])=>/^[0-8]$/.test(i)&&Number.isInteger(n)&&n>0&&n<=9999))$('items').innerHTML+='<button id="repeat" class="primary" onclick="repeatOrder()">Repetir último pedido · '+money(Object.entries(last).reduce((t,[i,n])=>t+n*list[i][4],0))+'</button>';
 $('summary').innerHTML=total?'<div class="bottom"><div class="units">'+countUnits()+' · '+Object.keys(cart).length+(Object.keys(cart).length===1?' producto':' productos')+'</div><div class="row">Total estimado<strong>'+money(total)+'</strong></div><p class="muted">Simulación sin cobro ni envío a Chess.</p><button class="primary" onclick="next()">'+(review?'Confirmar simulación':'Revisar pedido')+'</button><button class="download" onclick="downloadOrder(cart)">↓ Descargar resumen</button><button class="edit" onclick="backStep()">'+(review?'Editar cantidades':'Seguir comprando')+'</button></div>':''}
 function backStep(){if(review){review=false;basket()}else drawer.close()}
-function repeatOrder(){cart={...last};review=false;render();basket()}
-function next(){if(!review){review=true;basket();return}let total=$('summary').querySelector('strong').textContent;$('title').textContent='Pedido simulado';$('items').innerHTML='<div class="empty"><h3>¡Listo! '+total+'</h3><p>La prueba terminó. No se envió información a Vaniva ni a Chess.</p><button class="primary" onclick="drawer.close();resetShop()">Volver a la tienda</button><button class="download" onclick="downloadOrder(last)">↓ Descargar resumen</button></div>';$('summary').innerHTML='';last={...cart};try{localStorage.setItem('vaniva-v3-last',JSON.stringify(last))}catch{}cart={};render()}
+function repeatOrder(){cart={...last};review=false;saveLocal();render();basket()}
+function next(){if(!review){review=true;basket();return}let total=$('summary').querySelector('strong').textContent;$('title').textContent='Pedido simulado';$('items').innerHTML='<div class="empty"><h3>¡Listo! '+total+'</h3><p>La prueba terminó. No se envió información a Vaniva ni a Chess.</p><button class="primary" onclick="drawer.close();resetShop()">Volver a la tienda</button><button class="download" onclick="downloadOrder(last)">↓ Descargar resumen</button></div>';$('summary').innerHTML='';last={...cart};try{localStorage.setItem('vaniva-v3-last',JSON.stringify(last))}catch{}cart={};saveLocal();render()}
 $('open').onclick=()=>{review=false;basket();drawer.showModal()};render()
 
 let timer;
-function notifyItem(msg){let t=$('toast');clearTimeout(timer);t.textContent=msg;t.hidden=false;t.animate([{opacity:0,translate:'0 10px'},{opacity:1,translate:'0 0'}],{duration:210});timer=setTimeout(()=>t.hidden=true,1750)}
+function notifyItem(msg){let t=$('toast');clearTimeout(timer);t.textContent=msg;t.hidden=false;t.getAnimations().forEach(a=>a.cancel());t.animate([{opacity:0,translate:'0 10px'},{opacity:1,translate:'0 0'}],{duration:210});timer=setTimeout(()=>t.hidden=true,1750)}
 function heart(i){return '<button class="fav" aria-label="Favorito '+list[i][1]+'" aria-pressed="'+liked.has(i)+'" onclick="favorite('+i+',this)"><svg viewBox="0 0 24 24"><path d="M12 21 3.7 12.6C-1.9 6.7 6.2-.7 12 5.5 17.8-.7 25.9 6.7 20.3 12.6Z"/></svg></button>'}
 function favorite(i,btn){if(liked.has(i))liked.delete(i);else liked.add(i);saveLocal();btn.setAttribute('aria-pressed',liked.has(i));$('saved').classList.toggle('hasLikes',liked.size>0);if(cat==='Favoritos')render();notifyItem(liked.has(i)?'Guardado en favoritos':'Quitado de favoritos')}
 const offers=[['Todo para<br>tu picada.','Quesos y fiambres para tu negocio.','Para picadas'],['Leches para<br>cada día.','Entera y chocolatada en un solo lugar.','Leches',3,0],['El momento<br>más dulce.','Postres y dulce de leche para tu góndola.','Postres',2,6]];
 let slide=0;function showPromo(n){slide=n;let a=offers[n];$('hero').className='hero'+(n?' alt':'')+(n===2?' sweet':'');$('copy').innerHTML='<div class="eyebrow">'+['Selección de la casa','Selección de leches','Selección de postres'][n]+'</div><h1>'+a[0].replace(/(\S+)\.$/,'<em>$1</em>.')+'</h1><button id="pick">Ver selección <svg viewBox="0 0 24 24"><path d="M3 12h18m-8-8 8 8-8 8"/></svg></button>'+(n?'<div class="promo">'+photo(a[3])+photo(a[4])+'</div>':'');$('pick').onclick=()=>choose(a[2]);$('slides').innerHTML=offers.map((o,i)=>'<button aria-label="Ver '+o[2]+'" aria-pressed="'+(n===i)+'" onclick="showPromo('+i+')"></button>').join('')}
 showPromo(0)
 $('hero').addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();showPromo((slide+(e.key==='ArrowLeft'?2:1))%3);$('slides').children[slide].focus({preventScroll:true})}})
-let startX,startY;
-$('hero').ontouchstart=e=>{startX=e.touches[0].clientX;startY=e.touches[0].clientY};
-$('hero').ontouchend=e=>{let dx=e.changedTouches[0].clientX-startX;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(e.changedTouches[0].clientY-startY)*1.5)showPromo((slide+(dx>0?2:1))%3)};
-
+let gesture=null;
+$('hero').addEventListener('touchstart',e=>{gesture=e.touches.length===1?e.touches[0]:null},{passive:true});
+$('hero').addEventListener('touchcancel',()=>gesture=null,{passive:true});
+$('hero').addEventListener('touchend',e=>{if(!gesture)return;const dx=e.changedTouches[0].clientX-gesture.clientX,dy=e.changedTouches[0].clientY-gesture.clientY;gesture=null;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5)showPromo((slide+(dx>0?2:1))%3)},{passive:true});
 let amount=1;
 function adjust(n,i){amount=Math.max(1,Math.min(9999-(cart[i]||0),amount+n));$('num').textContent=amount;$('subtotal').textContent=money(amount*list[i][4])}
 function detail(i){amount=1;let p=list[i],d=$('quick');d.innerHTML='<div class="row"><b>'+p[0]+'</b><button class="close" aria-label="Cerrar detalle" onclick="this.closest(&quot;dialog&quot;).close()">×</button></div>'+photo(i)+'<h2>'+p[1]+'</h2><small>'+p[2]+' · Precio por presentación</small><div class="row" style="margin:20px 0"><strong class="price">'+money(p[4])+'</strong><div class="qty"><button aria-label="Restar" onclick="adjust(-1,'+i+')">−</button><b id="num">1</b><button aria-label="Sumar" onclick="adjust(1,'+i+')">+</button></div></div><p class="note">Precio ilustrativo. Podés modificar las cantidades antes de confirmar la simulación.</p><div class="row"><b id="subtotal">'+money(p[4])+'</b><button id="include" class="primary">Agregar al pedido</button></div>';$('include').onclick=()=>{d.close();add(i,amount)};d.showModal()}
